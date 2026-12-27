@@ -1,0 +1,21 @@
+{
+  "raw_rows": 340249,
+  "exact_duplicate_rows": 1133,
+  "duplicates": 3702,
+  "after_dedup": 336547,
+  "raw_utc": 102224,
+  "raw_city_fixes": 102359,
+  "raw_test": 917,
+  "test_after_dedup": 900,
+  "real_cancelled": 8661,
+  "refunds": 10005,
+  "refund_total": 3374553.45,
+  "delivered": 316981,
+  "missing_delivery_time_raw": 18921,
+  "blank_promo_raw": 280899,
+  "empty_store_nights": 0,
+  "store_nights": 896,
+  "store_cost": 2060800.0,
+  "unmatched_refunds": 0,
+  "missing_delivery_times_clean": 0
+}
