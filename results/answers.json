@@ -1,0 +1,159 @@
+[
+  {
+    "question": 1,
+    "query": "-- Q1: Delivered order count, full 16 weeks\nselect count(*) as delivered_orders from orders_clean",
+    "result": [
+      {
+        "delivered_orders": 316981
+      }
+    ]
+  },
+  {
+    "question": 2,
+    "query": "-- Q2: Ranked net GMV since launch\nselect city, round(sum(net_gmv),2) as net_gmv,\n       rank() over (order by sum(net_gmv) desc) as city_rank\nfrom orders_clean where since_launch=1 group by city order by city_rank",
+    "result": [
+      {
+        "city": "Bengaluru",
+        "net_gmv": 32123771.74,
+        "city_rank": 1
+      },
+      {
+        "city": "Mumbai",
+        "net_gmv": 29164027.49,
+        "city_rank": 2
+      },
+      {
+        "city": "Gurugram",
+        "net_gmv": 17017372.66,
+        "city_rank": 3
+      },
+      {
+        "city": "Hyderabad",
+        "net_gmv": 16815852.52,
+        "city_rank": 4
+      }
+    ]
+  },
+  {
+    "question": 3,
+    "query": "-- Q3: Night share\nselect round(100.0*sum(case when hour_band='Night' then 1 else 0 end)/count(*),4) as night_share_pct\nfrom orders_clean where since_launch=1",
+    "result": [
+      {
+        "night_share_pct": 16.8904
+      }
+    ]
+  },
+  {
+    "question": 4,
+    "query": "-- Q4: Gross AOV\nselect hour_band,round(avg(gmv),2) as aov from orders_clean\nwhere since_launch=1 group by hour_band",
+    "result": [
+      {
+        "hour_band": "Day",
+        "aov": 575.3
+      },
+      {
+        "hour_band": "Night",
+        "aov": 475.08
+      }
+    ]
+  },
+  {
+    "question": 5,
+    "query": "-- Q5: On-time percent\nselect hour_band,round(100.0*avg(on_time),4) as on_time_pct\nfrom orders_clean where since_launch=1 group by hour_band",
+    "result": [
+      {
+        "hour_band": "Day",
+        "on_time_pct": 66.584
+      },
+      {
+        "hour_band": "Night",
+        "on_time_pct": 80.3122
+      }
+    ]
+  },
+  {
+    "question": 6,
+    "query": "-- Q6: Contribution per order includes scheduled store-nights via allocated cost\nselect hour_band,round(sum(net_revenue-rider_cost_per_order-packaging_cost-night_store_cost)/count(*),2) as margin_per_order\nfrom orders_clean where since_launch=1 group by hour_band",
+    "result": [
+      {
+        "hour_band": "Day",
+        "margin_per_order": 97.17
+      },
+      {
+        "hour_band": "Night",
+        "margin_per_order": -21.52
+      }
+    ]
+  },
+  {
+    "question": 7,
+    "query": "-- Q7: Lowest night margin city\nselect city,round(avg(margin),2) as margin_per_order\nfrom orders_clean where since_launch=1 and hour_band='Night'\ngroup by city order by avg(margin) asc limit 1",
+    "result": [
+      {
+        "city": "Hyderabad",
+        "margin_per_order": -52.14
+      }
+    ]
+  },
+  {
+    "question": 8,
+    "query": "-- Q8: Night repeat rate\nwith night_users as (\n select customer_id,count(*) as orders from orders_clean\n where since_launch=1 and hour_band='Night' group by customer_id\n)\nselect round(100.0*sum(case when orders>=2 then 1 else 0 end)/count(*),4) as repeat_rate_pct from night_users",
+    "result": [
+      {
+        "repeat_rate_pct": 85.7159
+      }
+    ]
+  },
+  {
+    "question": 9,
+    "query": "-- Q9: Refund rate as refunded GMV divided by gross GMV\nselect hour_band,round(100.0*sum(refund_amount)/sum(gmv),4) as refund_rate_pct\nfrom orders_clean where since_launch=1 group by hour_band",
+    "result": [
+      {
+        "hour_band": "Day",
+        "refund_rate_pct": 1.8104
+      },
+      {
+        "hour_band": "Night",
+        "refund_rate_pct": 2.7188
+      }
+    ]
+  },
+  {
+    "question": 10,
+    "query": "-- Q10: Duplicate rows removed (after normalization)\nselect duplicates as duplicate_rows_removed from data_quality",
+    "result": [
+      {
+        "duplicate_rows_removed": 3702
+      }
+    ]
+  },
+  {
+    "question": 11,
+    "query": "-- Q11: Raw UTC rows, prior to deduplication\nselect raw_utc as raw_utc_rows from data_quality",
+    "result": [
+      {
+        "raw_utc_rows": 102224
+      }
+    ]
+  },
+  {
+    "question": 12,
+    "query": "-- Q12: Assigned-user ITT (including non-ordering users)\nwith night_counts as (\n select customer_id,count(*) as n from orders_clean\n where since_launch=1 and hour_band='Night' group by customer_id\n), groups as (\n select experiment_group, count(*) as assigned_users, sum(coalesce(n,0)) as night_orders,\n        avg(coalesce(n,0)) as orders_per_assigned_user\n from experiment_assignment a left join night_counts n on a.customer_id=n.customer_id\n group by experiment_group\n)\nselect experiment_group, assigned_users, night_orders, round(orders_per_assigned_user,6) as orders_per_assigned_user,\n (select round(100.0*(max(case when experiment_group='free_delivery' then orders_per_assigned_user end)/\n max(case when experiment_group='control' then orders_per_assigned_user end)-1),4) from groups) as lift_pct\nfrom groups order by experiment_group",
+    "result": [
+      {
+        "experiment_group": "control",
+        "assigned_users": 20902,
+        "night_orders": 13589,
+        "orders_per_assigned_user": 0.650129,
+        "lift_pct": 14.855
+      },
+      {
+        "experiment_group": "free_delivery",
+        "assigned_users": 21098,
+        "night_orders": 15754,
+        "orders_per_assigned_user": 0.746706,
+        "lift_pct": 14.855
+      }
+    ]
+  }
+]
